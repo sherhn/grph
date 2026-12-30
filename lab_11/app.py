@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import sys
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -23,6 +23,7 @@ from algorithms import (
     Polyhedron,
     create_hexahedron,
     create_dodecahedron,
+    polyhedron_to_obj,
     project_polyhedron,
 )
 
@@ -151,6 +152,11 @@ class App(tk.Tk):
         self.btn_reset = ttk.Button(param_lf, text="Сбросить ракурс", command=self._reset_view)
         self.btn_reset.pack(fill=tk.X)
 
+        obj_lf = ttk.LabelFrame(sidebar, text=" Сохранение в OBJ ", padding=8)
+        obj_lf.pack(fill=tk.X, pady=(0, 8))
+
+        ttk.Button(obj_lf, text="Сохранить объект в OBJ...", command=self._on_save_obj).pack(fill=tk.X)
+
         # Правый холст
         right_frame = ttk.Frame(main_frame)
         right_frame.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
@@ -211,6 +217,27 @@ class App(tk.Tk):
         self.var_cam_z.set(400.0)
         self.var_cam_z_label.set("400")
         self._redraw_canvas()
+
+    def _on_save_obj(self):
+        shape = self.var_shape.get()
+        path = filedialog.asksaveasfilename(
+            parent=self,
+            title="Сохранение 3D объекта в OBJ",
+            defaultextension=".obj",
+            initialfile=f"{shape}.obj",
+            filetypes=[("Файлы OBJ", "*.obj"), ("Все файлы", "*.*")],
+        )
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8", newline="\n") as file:
+                file.write(polyhedron_to_obj(self.polyhedra[shape], shape))
+        except OSError as error:
+            messagebox.showerror(
+                "Ошибка сохранения", f"Не удалось сохранить файл:\n{error}", parent=self
+            )
+            return
+        messagebox.showinfo("Сохранение в OBJ", f"Объект сохранён в файл:\n{path}", parent=self)
 
     def _on_mouse_press(self, event):
         self._drag_last = (event.x, event.y)

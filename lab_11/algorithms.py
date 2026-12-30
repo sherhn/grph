@@ -249,3 +249,81 @@ def project_polyhedron(
             w = 1e-6 if w >= 0 else -1e-6
         projected.append((x / w, y / w))
     return projected
+
+
+# ---------------------------------------------------------------------------
+# Сохранение 3D объекта в формате OBJ (лабораторная работа №15)
+# ---------------------------------------------------------------------------
+
+def _obj_num(value):
+    text = f"{value:.6f}".rstrip("0").rstrip(".")
+    return "0" if text in ("", "-0") else text
+
+
+def _sub(a, b):
+    return Vec3(a.x - b.x, a.y - b.y, a.z - b.z)
+
+
+def _dot(a, b):
+    return a.x * b.x + a.y * b.y + a.z * b.z
+
+
+def _cross(a, b):
+    return Vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+
+
+def _face_vertices(vertices, face, normal):
+    size = len(face)
+    center = Vec3(
+        sum(vertices[i].x for i in face) / size,
+        sum(vertices[i].y for i in face) / size,
+        sum(vertices[i].z for i in face) / size,
+    )
+    x = _sub(vertices[face[0]], center)
+    y = _cross(normal, x)
+
+    def angle(i):
+        radius = _sub(vertices[i], center)
+        return math.atan2(_dot(radius, y), _dot(radius, x))
+
+    return sorted(face, key=angle)
+
+
+def polyhedron_faces(vertices, edges):
+    """Грани выпуклого многогранника по каркасу: плоскость через ребро и еще одну
+    вершину, все остальные - в ней или внутри; нормаль наружу, обход против часовой."""
+    center = Vec3(
+        sum(v.x for v in vertices) / len(vertices),
+        sum(v.y for v in vertices) / len(vertices),
+        sum(v.z for v in vertices) / len(vertices),
+    )
+    faces = {}
+    for a, b in edges:
+        for c in range(len(vertices)):
+            if c in (a, b):
+                continue
+            normal = _cross(_sub(vertices[b], vertices[a]), _sub(vertices[c], vertices[a]))
+            length = math.sqrt(_dot(normal, normal))
+            if length < 1e-9:
+                continue
+            if _dot(normal, _sub(vertices[a], center)) < 0:
+                normal = Vec3(-normal.x, -normal.y, -normal.z)
+            dist = [_dot(normal, _sub(v, vertices[a])) for v in vertices]
+            limit = 1e-7 * length
+            if max(dist) > limit:
+                continue
+            face = sorted(i for i, d in enumerate(dist) if d >= -limit)
+            if frozenset(face) not in faces:
+                faces[frozenset(face)] = _face_vertices(vertices, face, normal)
+    return list(faces.values())
+
+
+def polyhedron_to_obj(poly, name):
+    lines = [f"# {poly.name}", f"o {name}"]
+    for v in poly.vertices:
+        lines.append(f"v {_obj_num(v.x)} {_obj_num(v.y)} {_obj_num(v.z)}")
+    for i, j in poly.edges:
+        lines.append(f"l {i + 1} {j + 1}")
+    for face in polyhedron_faces(poly.vertices, poly.edges):
+        lines.append("f " + " ".join(str(i + 1) for i in face))
+    return "\n".join(lines) + "\n"
