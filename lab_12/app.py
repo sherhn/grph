@@ -17,7 +17,7 @@ import math
 import os
 import sys
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import filedialog, messagebox, ttk
 from typing import List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,6 +27,8 @@ from algorithms import (
     Point3D,
     CurveBuildResult,
     SurfaceBuildResult,
+    bezier_curve_to_obj,
+    bezier_surface_to_obj,
     build_bezier_quadratic,
     build_bezier_cubic,
     build_bezier_surface,
@@ -296,6 +298,11 @@ class App(tk.Tk):
         interm_scroll.config(command=self.txt_interm.yview)
         self.txt_interm.pack(side=tk.LEFT, fill=tk.X, expand=True)
         interm_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+
+        obj_lf = ttk.LabelFrame(sb_inner, text=" Сохранение в OBJ ", padding=6)
+        obj_lf.pack(fill=tk.X, padx=2, pady=(0, 4))
+
+        ttk.Button(obj_lf, text="Сохранить объект в OBJ...", command=self._on_save_obj).pack(fill=tk.X)
 
         # Правая область: холст + строка состояния
         right_frame = ttk.Frame(main_frame)
@@ -787,6 +794,30 @@ class App(tk.Tk):
         self.canvas.create_line(ox, 0, ox, ch, fill="#CBD5E1", width=1.5)
         self.canvas.create_text(cw - 14, oy - 12, text="X", fill="#64748B", font=("Helvetica", 9, "bold"))
         self.canvas.create_text(ox + 12, 14, text="Y", fill="#64748B", font=("Helvetica", 9, "bold"))
+
+    def _on_save_obj(self):
+        path = filedialog.asksaveasfilename(
+            parent=self,
+            title="Сохранение объекта в OBJ",
+            defaultextension=".obj",
+            initialfile=f"{self.var_algorithm.get()}.obj",
+            filetypes=[("Файлы OBJ", "*.obj"), ("Все файлы", "*.*")],
+        )
+        if not path:
+            return
+        if self._is_surface_mode():
+            text = bezier_surface_to_obj(self.current_surface_result)
+        else:
+            text = bezier_curve_to_obj(self.current_result)
+        try:
+            with open(path, "w", encoding="utf-8", newline="\n") as file:
+                file.write(text)
+        except OSError as error:
+            messagebox.showerror(
+                "Ошибка сохранения", f"Не удалось сохранить файл:\n{error}", parent=self
+            )
+            return
+        messagebox.showinfo("Сохранение в OBJ", f"Объект сохранён в файл:\n{path}", parent=self)
 
     # -----------------------------------------------------------------------
     # Интерактивная работа мышью на холсте

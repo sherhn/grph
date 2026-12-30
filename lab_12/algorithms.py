@@ -291,3 +291,52 @@ def default_surface_grid(rows: int = 4, cols: int = 4) -> List[List[Point3D]]:
             row_pts.append(Point3D(round(x, 1), round(y, 1), round(z, 1)))
         grid.append(row_pts)
     return grid
+
+
+# ---------------------------------------------------------------------------
+# Сохранение 3D объекта в формате OBJ (лабораторная работа №15)
+# ---------------------------------------------------------------------------
+
+def _obj_num(value):
+    text = f"{value:.6f}".rstrip("0").rstrip(".")
+    return "0" if text in ("", "-0") else text
+
+
+def bezier_surface_to_obj(result):
+    """Поверхность Безье и ее контрольный полигон."""
+    lines = ["# Поверхность Безье", "o BezierSurface"]
+    grid, count = result.surface_grid, 0
+    width = len(grid[0]) if grid else 0
+    for row in grid:
+        for p in row:
+            count += 1
+            lines.append(f"v {_obj_num(p.x)} {_obj_num(p.y)} {_obj_num(p.z)}")
+    for i in range(len(grid) - 1):
+        for j in range(width - 1):
+            a = i * width + j + 1
+            lines.append(f"f {a} {a + 1} {a + width + 1} {a + width}")
+
+    lines.append("o ControlGrid")
+    rows = []
+    for row in result.control_grid:
+        first = count + 1
+        for p in row:
+            count += 1
+            lines.append(f"v {_obj_num(p.x)} {_obj_num(p.y)} {_obj_num(p.z)}")
+        rows.append(range(first, count + 1))
+    for nums in rows + [list(n) for n in zip(*rows)]:
+        if len(nums) > 1:
+            lines.append("l " + " ".join(map(str, nums)))
+    return "\n".join(lines) + "\n"
+
+
+def bezier_curve_to_obj(result):
+    """Кривая Безье и ее контрольный полигон (в плоскости z = 0)."""
+    lines = ["# Кривая Безье"]
+    for name, points in (("BezierCurve", result.curve_points), ("ControlPolygon", result.original_points)):
+        lines.append(f"o {name}")
+        for p in points:
+            lines.append(f"v {_obj_num(p.x)} {_obj_num(p.y)} 0")
+        if len(points) > 1:
+            lines.append("l " + " ".join(str(i) for i in range(1, len(points) + 1)))
+    return "\n".join(lines) + "\n"
